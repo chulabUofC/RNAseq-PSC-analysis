@@ -1,0 +1,114 @@
+---
+title: "Differential expression"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(warning = FALSE)
+```
+
+## Parameters
+
+```{r parameters}
+ANALYSIS_NAME    <- "GroupA_vs_GroupB"
+DATA_CONFIG      <- "config/data_sources_TEMPLATE.csv"
+METADATA_FILE    <- "config/sample_metadata_TEMPLATE.txt"
+FACTOR_NAME      <- "CellType"
+BASELINE_LEVEL   <- "GroupB"
+COMPARISON_LEVEL <- "GroupA"
+DESIGN_FORMULA   <- "~CellType"
+ORGANISM         <- "human"   # annotation databases: "human" or "pig"
+RUN_ENRICHMENT   <- TRUE
+OUTPUT_DIR       <- "figures"
+```
+
+```{r libraries}
+suppressPackageStartupMessages(library(DESeq2))
+source("scripts/functions.R")
+out_dir <- file.path(OUTPUT_DIR, ANALYSIS_NAME)
+dir.create(out_dir, showWarnings = FALSE, recursive = TRUE)
+```
+
+## Load counts
+
+```{r load-data}
+count_matrix <- load_count_matrix(DATA_CONFIG)
+dim(count_matrix)
+```
+
+## DESeq2
+
+The metadata rows must be in the same order as the count columns, and should
+contain only the two groups being compared.
+
+```{r deseq}
+coldata <- read_metadata(METADATA_FILE)
+coldata[[FACTOR_NAME]] <- factor(coldata[[FACTOR_NAME]], levels = c(BASELINE_LEVEL, COMPARISON_LEVEL))
+dds <- DESeqDataSetFromMatrix(count_matrix, coldata, as.formula(DESIGN_FORMULA))
+dds <- DESeq(dds)
+vsd <- vst(dds)
+```
+
+## QC
+
+```{r qc}
+for (col in setdiff(colnames(colData(vsd)), c("sizeFactor", "replaceable"))) {
+  plot_pca(vsd, file.path(out_dir, paste0("PCA_by_", col, ".pdf")), intgroup = col)
+}
+plot_sample_correlation(vsd, file.path(out_dir, "sample_correlation_heatmap.pdf"))
+```
+
+## Results
+
+apeglm-shrunken log2 fold changes; significant = BH-adjusted p < 0.05.
+
+```{r results}
+coef_name <- paste0(FACTOR_NAME, "_", make.names(COMPARISON_LEVEL), "_vs_", make.names(BASELINE_LEVEL))
+res <- lfcShrink(dds, coef = coef_name, type = "apeglm")
+res <- annotate_results(res, ORGANISM)
+norm_counts <- counts(dds, normalized = TRUE)
+res_df <- as.data.frame(merge(res, norm_counts, by = "row.names"))
+
+writexl::write_xlsx(res_df, file.path(out_dir, "allGenes.xlsx"))
+writexl::write_xlsx(res_df[which(res_df$padj < 0.05), ], file.path(out_dir, "sigGenes.xlsx"))
+writexl::write_xlsx(cbind(GeneID = rownames(norm_counts), as.data.frame(norm_counts)),
+                    file.path(out_dir, "normalized_counts.xlsx"))
+sum(res_df$padj < 0.05, na.rm = TRUE)
+```
+
+## MA plots
+
+```{r ma-plots}
+plot_ma(res_df, file.path(out_dir, "MAplot.pdf"), paste(COMPARISON_LEVEL, "vs", BASELINE_LEVEL))
+plot_ma(res_df, file.path(out_dir, "MAplot_WNTligands.pdf"), "WNT Ligands", ma_gene_sets$wnt_ligands)
+plot_ma(res_df, file.path(out_dir, "MAplot_WNTreceptors.pdf"), "WNT Receptors", ma_gene_sets$wnt_receptors)
+plot_ma(res_df, file.path(out_dir, "MAplot_Pluripotency.pdf"), "Pluripotency Genes", ma_gene_sets$pluripotency)
+plot_ma(res_df, file.path(out_dir, "MAplot_WNTlinked.pdf"), "WNT Pathway Genes", ma_gene_sets$wnt_linked, label = TRUE)
+```
+
+## GO / KEGG enrichment
+
+Up- and down-regulated genes (|log2FC| > 1, padj < 0.05).
+
+```{r enrichment, eval=RUN_ENRICHMENT}
+enr <- run_enrichment(res_df, ORGANISM)
+for (db in names(enr)) {
+  if (is.null(enr[[db]])) next
+  writexl::write_xlsx(enr[[db]]@compareClusterResult, file.path(out_dir, paste0(db, "_combined.xlsx")))
+  plot_enrichment(enr[[db]], file.path(out_dir, paste0(db, "_dotplot.pdf")), paste(db, "Enrichment"))
+}
+```
+
+## WNT pathway genes
+
+```{r wnt}
+wnt_genes <- read_gene_list("config/WntSignalingPathway.txt")
+writexl::write_xlsx(split_pathway_genes(wnt_genes, res_df), file.path(out_dir, "WntGenes.xlsx"))
+```
+
+## Session info
+
+```{r session-info}
+writeLines(capture.output(sessionInfo()), file.path(out_dir, "sessionInfo.txt"))
+sessionInfo()
+```

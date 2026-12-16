@@ -1,0 +1,51 @@
+---
+title: "Gene-set overlaps across comparisons"
+output: html_document
+---
+
+## Parameters
+
+```{r parameters}
+ANALYSIS_NAME <- "multi_comparison"
+# Comparison name = path to its allGenes.xlsx from run_differential_expression.Rmd
+COMPARISONS <- c(
+  "Comparison1" = "figures/comparison1/allGenes.xlsx",
+  "Comparison2" = "figures/comparison2/allGenes.xlsx"
+)
+DIRECTION     <- "both"   # "up", "down" or "both"
+LFC_THRESHOLD <- 1
+PADJ          <- 0.05
+GENE_SET_FILE <- "config/WntSignalingPathway.txt"   # NULL to use all genes
+OUTPUT_DIR    <- "figures"
+```
+
+```{r libraries}
+source("scripts/functions.R")
+out_dir <- file.path(OUTPUT_DIR, ANALYSIS_NAME)
+dir.create(out_dir, showWarnings = FALSE, recursive = TRUE)
+```
+
+## Gene lists
+
+```{r gene-lists}
+gene_filter <- if (!is.null(GENE_SET_FILE)) read_gene_list(GENE_SET_FILE)
+gene_lists <- load_de_gene_lists(COMPARISONS, LFC_THRESHOLD, PADJ, DIRECTION, gene_filter)
+lengths(gene_lists)
+```
+
+## UpSet plot and overlaps
+
+```{r upset}
+plot_upset(gene_lists, file.path(out_dir, "UpSet_gene_overlaps.pdf"))
+export_gene_lists(gene_lists, file.path(out_dir, "gene_lists_with_overlaps.xlsx"))
+summary_table <- summarize_overlaps(gene_lists)
+writexl::write_xlsx(summary_table, file.path(out_dir, "gene_list_summary.xlsx"))
+summary_table
+```
+
+## Session info
+
+```{r session-info}
+writeLines(capture.output(sessionInfo()), file.path(out_dir, "sessionInfo.txt"))
+sessionInfo()
+```

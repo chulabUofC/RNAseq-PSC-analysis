@@ -1,0 +1,15 @@
+# Data and outputs
+data/
+figures/
+*.html
+
+# Personal configs and notebook copies
+config/*_full.*
+*_local.Rmd
+
+# R / OS
+.Rproj.user/
+.Rhistory
+.RData
+*.Rproj
+.DS_Store

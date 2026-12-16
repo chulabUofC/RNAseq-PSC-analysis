@@ -1,0 +1,53 @@
+---
+title: "Gene heatmap"
+output: html_document
+---
+
+## Parameters
+
+```{r parameters}
+ANALYSIS_NAME   <- "my_heatmap"
+COUNTS_FILE     <- "figures/GroupA_vs_GroupB/normalized_counts.xlsx"
+METADATA_FILE   <- "config/sample_metadata_TEMPLATE.txt"
+GENES           <- "config/WntSignalingPathway.txt"   # gene-list file or c("WNT3A", "AXIN2", ...)
+SAMPLES         <- NULL   # NULL = all, or list(CellType = c("GroupA", "GroupB"))
+ANNOTATION_COLS <- c("CellType", "Dataset")
+SCALE           <- "row"  # "0to1", "row" (z-score) or "none"
+CLUSTER_ROWS    <- TRUE
+CLUSTER_COLS    <- FALSE
+SORT_ROWS_ALPHA <- FALSE  # A-Z rows (turns off row clustering)
+WIDTH           <- 12
+HEIGHT          <- 10
+OUTPUT_DIR      <- "figures"
+```
+
+```{r libraries}
+source("scripts/functions.R")
+dir.create(OUTPUT_DIR, showWarnings = FALSE, recursive = TRUE)
+```
+
+## Heatmap
+
+```{r heatmap}
+counts   <- read_normalized_counts(COUNTS_FILE)
+metadata <- read_metadata(METADATA_FILE)
+genes    <- if (length(GENES) == 1 && file.exists(GENES)) read_gene_list(GENES) else GENES
+samples  <- NULL
+if (!is.null(SAMPLES)) {
+  keep <- Reduce(`&`, Map(function(col, values) metadata[[col]] %in% values, names(SAMPLES), SAMPLES))
+  samples <- rownames(metadata)[keep]
+}
+
+plot_gene_heatmap(counts, file.path(OUTPUT_DIR, paste0(ANALYSIS_NAME, ".pdf")),
+                  genes = genes, samples = samples, metadata = metadata,
+                  annotation_cols = ANNOTATION_COLS, title = ANALYSIS_NAME,
+                  scale = SCALE, cluster_rows = CLUSTER_ROWS, cluster_cols = CLUSTER_COLS,
+                  sort_rows_alpha = SORT_ROWS_ALPHA, width = WIDTH, height = HEIGHT)
+```
+
+## Session info
+
+```{r session-info}
+writeLines(capture.output(sessionInfo()), file.path(OUTPUT_DIR, paste0(ANALYSIS_NAME, "_sessionInfo.txt")))
+sessionInfo()
+```

@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: If you use this code, please cite it as below.
+title: "Comparative transcriptomics of porcine and human pluripotent stem cells: analysis code"
+type: software
+authors:
+  - given-names: Jaime Andres
+    family-names: Neira
+    affiliation: University of Calgary
+    orcid: "https://orcid.org/0009-0005-2444-2879"
+  - given-names: Li-Fang
+    family-names: Chu
+    affiliation: University of Calgary
+    orcid: "https://orcid.org/0000-0002-4738-4481"
+repository-code: "https://github.com/jaime1112/RNAseq-PSC-analysis"
+license: MIT
+version: 1.0.0
