@@ -11,6 +11,6 @@ authors:
     family-names: Chu
     affiliation: University of Calgary
     orcid: "https://orcid.org/0000-0002-4738-4481"
-repository-code: "https://github.com/jaime1112/RNAseq-PSC-analysis"
+repository-code: "https://github.com/chulabUofC/RNAseq-PSC-analysis"
 license: MIT
 version: 1.0.0
